@@ -1,0 +1,28 @@
+name: Verify
+on: [push, pull_request, workflow_call]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: docker compose -f compose.test.yaml up -d --wait
+      - run: mvn -B -ntp -f backend/pom.xml verify
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - if: always()
+        run: docker compose -f compose.test.yaml down
