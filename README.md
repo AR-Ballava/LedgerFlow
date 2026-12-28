@@ -1,77 +1,91 @@
 # LedgerFlow
 
-An INR payment sandbox using Java 21, Spring Boot, MySQL 8.4 and React. All funds are fictional.
+**A double-entry payment ledger and settlement reconciliation engine for INR.**
+
+[Ballava Tandi](https://github.com/AR-Ballava) · Java 21 · Spring Boot · MySQL · Redis · React
+
+[![Verify](https://github.com/AR-Ballava/LedgerFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AR-Ballava/LedgerFlow/actions/workflows/ci.yml)
+[**Try the demo**](https://ledgerflow-eight-beta.vercel.app/) · [Run locally](#run-locally) · [Architecture](docs/architecture.md) · [API](docs/api.md) · [Tests](docs/verification.md)
+
+A wallet has ₹10. Twenty requests each try to reserve ₹1 at the same time. **Which ten get the money?**
+
+The order depends on which transaction acquires the wallet lock first. The result must always be ten reservations, ten rejections and ₹0 available. [The MySQL integration test](backend/src/test/java/com/ledgerflow/LedgerTest.java) starts all twenty callers together, checks the result, then releases the holds and verifies that the wallet has ₹10 again.
+
+The detail I’d start with in a code review is that every caller in this test has a **different** idempotency key. A unique key can stop a retry from charging twice. It takes a separate check under a wallet lock to stop two legitimate payments from spending the same rupee.
+
+[![LedgerFlow dashboard with seven days of fictional settlement volume, pending payments and wallet activity](docs/images/overview.png)](https://ledgerflow-eight-beta.vercel.app/)
+
+**Try it in the browser.** Open a pending payment, choose **Settle payment**, then find its ID in **Journal** and **Events**. The [public demo](https://ledgerflow-eight-beta.vercel.app/) runs in browser memory and resets on reload. [Mobile view](docs/images/mobile.png) · [Persistent Docker version](#run-locally)
+
+## Follow ₹49.95 through the ledger
+
+The [end-to-end check](scripts/smoke.mjs) creates a buyer and a merchant, adds ₹50 to the buyer's wallet and submits the same payment twice with one idempotency key. Both requests return the same payment ID.
+
+| Step | Buyer balance | Reserved | Buyer can spend | Merchant balance |
+| --- | ---: | ---: | ---: | ---: |
+| Fund the buyer | ₹50.00 | ₹0.00 | ₹50.00 | ₹0.00 |
+| Reserve ₹49.95 | ₹50.00 | ₹49.95 | ₹0.05 | ₹0.00 |
+| Retry the request | ₹50.00 | ₹49.95 | ₹0.05 | ₹0.00 |
+| Receive a signed settlement | ₹0.05 | ₹0.00 | ₹0.05 | ₹49.95 |
+
+The reservation reduces spending power immediately. The merchant receives money only at settlement. If the payment fails instead, the buyer can spend all ₹50 again. [See the journal entries and transaction boundaries](docs/architecture.md#the-books).
+
+## How the system fits together
+
+```mermaid
+flowchart LR
+    UI["React console"] -->|Bearer token| API["Spring Boot API"]
+    CB["Provider simulator"] -->|Signed callback| API
+    API -->|Request limits| R[("Redis")]
+    API -->|Payments and postings| M[("MySQL 8.4")]
+    CSV["Settlement CSV"] -->|Upload| API
+    M -->|Due outbox rows| W["Activity worker"]
+    W -->|Publish and acknowledge| M
+```
+
+The Docker image serves React and runs the API and worker in one Java process. MySQL stores the money, request receipts, events and settlement reports. Redis counts requests. The diagram shows connected mode.
+
+| Design question | Decision | Inspect the implementation |
+| --- | --- | --- |
+| How does a retry avoid a second debit? | Bind a unique key to the wallet IDs and normalized amount in the payment transaction. | [Ledger.java](backend/src/main/java/com/ledgerflow/ledger/Ledger.java) |
+| What keeps the books balanced? | One journal row pairs a debit and a credit with a single positive amount. A SQL view exposes both legs. | [Ledger schema](backend/src/main/resources/db/migration/V1__ledger.sql) |
+| Who can finalize a payment? | A signed callback or the authenticated sandbox operator. The first terminal outcome wins. | [Callback verifier](backend/src/main/java/com/ledgerflow/webhooks/Callbacks.java) |
+| What if activity publication stops? | Commit the event with the payment. A worker can reclaim an expired lease. | [Outbox.java](backend/src/main/java/com/ledgerflow/outbox/Outbox.java) |
+| How are settlement errors found? | Compare a UTC day's posted transfers with provider rows by UUID and decimal amount. | [Settlement.java](backend/src/main/java/com/ledgerflow/reconciliation/Settlement.java) |
 
 ## Run locally
 
-Start Docker Desktop or Docker Engine with Compose v2. With Node 22.12+ run these commands from the repository root.
+Install Git, Docker with Compose v2, and Node.js 22.12 or newer. Docker builds the Java application and frontend.
 
 ```sh
+git clone https://github.com/AR-Ballava/LedgerFlow.git
+cd LedgerFlow
 node scripts/init.mjs
 docker compose up -d --build --wait
 ```
 
-Open [LedgerFlow](http://127.0.0.1:8180). The initial view uses isolated sample data that resets on reload. For persistent accounts choose **Connect** and enter the `OPERATOR_TOKEN` from the local ignored `.env` file. Generate the file once. The initializer refuses to overwrite it. Restart with `docker compose up -d --wait` and stop with `docker compose down`. MySQL keeps the named volume. Protect the file and volume together.
+1. Open [127.0.0.1:8180](http://127.0.0.1:8180). Select **Connect** and paste the value of `OPERATOR_TOKEN` from your local `.env`. Keep it private. Run the initializer only once.
+2. Create two wallets under **Wallets**. Add ₹50 to the first. Use **New payment** to reserve ₹49.95 for the second.
+3. In **Payments**, review the pending payment. Settle it and compare your balances with the table above.
+4. In **Reconciliation**, export the UTC posting day's CSV. Change `49.95` to `49.94` and upload it. The report should flag a one-paisa mismatch without moving funds.
 
-1. Create two wallets under **Wallets**. Add sandbox funds to the first.
-2. Create a payment and review the reservation. In **Payments**, open the pending row and choose the outcome.
-3. Inspect both legs in **Journal**. Refresh **Events** to see asynchronous publication.
-4. In **Reconciliation**, export the posting day's CSV, change an amount, and compare the file.
+For a repeatable check, run `node --env-file=.env scripts/smoke.mjs`. It creates sample records in the local database. Stop with `docker compose down`. The named volume retains the data.
 
-Run `node --env-file=.env scripts/smoke.mjs` for an end-to-end check. It adds two wallets, one top-up, one payment and one report to the local database. Use a development database only.
+[Setup, configuration and troubleshooting](docs/running.md) · [Run the full test suite](docs/verification.md#run-the-tests)
 
-For frontend development run `npm ci` and `npm run dev` in `frontend`. Vite proxies the API to port 8180. Static hosting of `frontend/dist` provides the temporary demo only. For a persistent deployment see [the operations guide](docs/operations.md).
+## Explore the project
 
-## Verify the ledger
+| Guide | What you can trace |
+| --- | --- |
+| [Architecture and data model](docs/architecture.md) | Payment sequence, SQL locks, ledger rules, outbox recovery and design trade-offs |
+| [API reference](docs/api.md) | Every endpoint, payloads, signatures, retries, errors and limits |
+| [Settlement walkthrough](docs/reconciliation.md) | A worked CSV with all four discrepancy types |
+| [Verification](docs/verification.md) | Race conditions, failure simulations, SQL audits and CI evidence |
+| [Build history](docs/build.md) | Six milestones from the first ledger transaction to the release workflow |
+| [Operations](docs/operations.md) | Container lifecycle, AWS prerequisites, deployment and rollback |
 
-With Docker Compose, Maven 3.9, JDK 21 and Node 22.12+ installed, run
+## Scope
 
-```sh
-docker compose -f compose.test.yaml up -d --wait
-mvn -B -ntp -f backend/pom.xml verify
-docker compose -f compose.test.yaml down
-cd frontend
-npm ci
-node --test
-npm run build
-```
+LedgerFlow is a **single-operator sandbox** with fictional funds. The public demo and local API are separate. The default stack runs one scheduled worker. The tests exercise competing claims, stale leases and recovery. The activity feed stays in MySQL.
 
-Tests use disposable MySQL and Redis instances on loopback ports 33316 and 36379. The MySQL test data directory is in memory. The test profile is exclusively for the test suite.
-
-## Accounting model
-
-Wallets are credit-normal liabilities. A sandbox top-up debits cash and credits a wallet. A pending transfer reserves available funds. Settlement releases the hold, debits the sender and credits the recipient in one transaction. Failure only releases the hold. A terminal payment cannot change state.
-
-Every journal row stores one positive decimal amount and two different accounts. The `ledger_entries` view expands each row into equal legs. Database triggers reject journal updates and deletes. Requests use unique binary keys bound to canonical amounts and account IDs. Concurrent writes acquire both account locks in ascending ID order.
-
-## Operator API
-
-Use `Authorization: Bearer <OPERATOR_TOKEN>` over TLS. This is one trusted sandbox operator with access to all accounts. Use separate random values of at least 32 characters for `OPERATOR_TOKEN` and `WEBHOOK_SECRET`. Never put secrets in a frontend build. Redis enforces a 60-second request window per source address and category. Database writes fail closed when the gate is unavailable.
-
-| Method and path | Body or result |
-|---|---|
-| GET /api/overview | Wallets, totals, seven UTC days, payments and postings (100 per page, zero-based `page`, optional `pending=true` for payments) |
-| POST /api/accounts | `{"name":"Merchant"}` |
-| POST /api/funding | `{"account":2,"amount":"2500.00"}` |
-| POST /api/payments | `{"payer":2,"payee":3,"amount":"425.50"}` |
-| POST /api/payments/{id}/simulate | `{"outcome":"SETTLED"}` or `{"outcome":"FAILED"}` |
-| GET /api/events | Latest 100 published events and up to 100 unfinished events |
-| POST /api/events/{id}/replay | Replay a dead event |
-
-Funding and payment creation require an `Idempotency-Key` header (8–96 ASCII letters, digits, dots, colons, hyphens or underscores). Reuse it with the same request after network errors. A changed payload returns 409. Send JSON with Content-Length and a maximum size of 8 KiB.
-
-### Provider callback
-
-`POST /api/webhooks` accepts JSON such as `{"id":"<payment UUID>","outcome":"SETTLED"}`. Use Unix seconds in `X-Timestamp`. Set `X-Signature` to the hex HMAC-SHA256 of timestamp, a period and the original body bytes using the webhook secret. The time window is ±300 seconds. Duplicate outcomes are no-ops and conflicting outcomes return 409. The simulator is a separate operator-only sandbox shortcut.
-
-### Recovery
-
-Every funding, reservation or finalization appends an event in the same transaction. Worker instances claim due events via `FOR UPDATE SKIP LOCKED`. A random lease token fences stale owners after 30 seconds. Publication writes a local activity projection and acknowledges the event atomically. Failed attempts back off exponentially. After eight processing failures the operator can investigate and replay. A process crash leaves the lease to expire. This sink is local to MySQL.
-
-## Daily settlement
-
-Select the **UTC posting day**. `GET /api/reconciliation/export?day=YYYY-MM-DD` downloads settled transfers for that day, excluding top-ups, pending holds and failures. Use this export as a sandbox fixture. For an independent check obtain a separate provider file.
-
-Send UTF-8 CSV as the raw body of `POST /api/reconciliation?day=YYYY-MM-DD` with `Content-Type: text/csv`. The header must be `payment_id,amount`. Supply UUIDs and positive INR amounts with up to two decimals, optionally quoting individual fields. The limits are 1 MiB and 10,000 rows. A header-only file is an empty settlement. Malformed input aborts the import.
-
-Reports distinguish duplicates, missing ledger postings, missing file rows and amount mismatches. Duplicate IDs never count as matched. Reports are snapshots and do not modify balances. Review the latest 30 via `GET /api/reconciliation` and retrieve an individual report via `GET /api/reconciliation/{id}`.
+[GitHub Actions](.github/workflows/ci.yml) builds and tests the stack and simulates a failed rollout. The [manual AWS workflow](.github/workflows/deploy.yml) targets an existing EC2 host with RDS and Redis. A live AWS rollout remains unverified. Real payments would also require individual operator identities, authorization, audited reversals and independent security review.

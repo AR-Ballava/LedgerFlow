@@ -1,8 +1,25 @@
+[LedgerFlow](../README.md) / Operations
+
 # Operating LedgerFlow
 
 The full stack is a single-operator sandbox. Use fictional data. The operator can mint sandbox funds and finalize pending payments. Authentication is a shared bearer token. There is no per-user identity, KYC, external funds movement or banking compliance boundary. The in-memory demo does not talk to the ledger. The Docker image serves the React assets and API from one origin. Redis limits traffic, while MySQL holds the source of truth. The deployment has a brief interruption on each release.
 
 ## AWS deployment contract
+
+```mermaid
+flowchart TD
+    A["Manual dispatch on main"] --> B["Verify application and rollback simulation"]
+    B --> C["Production environment and AWS OIDC"]
+    C --> D["Push image to ECR"]
+    D --> E["Send digest through Systems Manager"]
+    E --> F["EC2 pulls image and reads SecureString"]
+    F --> G["Start replacement container"]
+    G --> H{"API, RDS and Redis ready?"}
+    H -->|Yes| I["Remove old container"]
+    H -->|No| J["Restore previous container if available"]
+```
+
+The [workflow](../.github/workflows/deploy.yml) and [host script](../scripts/rollout.sh) describe the planned AWS path. CI exercises the [simulation](../scripts/test-rollout.sh) with stubbed commands. A live cloud release remains unverified. For local use start with [Docker Compose](running.md).
 
 The manual **Deploy to EC2** workflow targets existing infrastructure. It does not provision resources. Budget and provision the following before running it.
 
