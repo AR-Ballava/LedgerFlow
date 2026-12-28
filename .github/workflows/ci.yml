@@ -29,5 +29,9 @@ jobs:
       - run: node scripts/init.mjs
       - run: docker compose up -d --build --wait
       - run: node --env-file=.env scripts/smoke.mjs
+      - name: Exercise EC2 rollout and rollback with stubbed cloud commands
+        run: |
+          docker run --rm --network none --read-only --user 0 --tmpfs /run --tmpfs /etc/ledgerflow \
+            -v "$PWD/scripts:/app/scripts:ro" --entrypoint bash ledgerflow:local scripts/test-rollout.sh
       - if: always() && hashFiles('.env') != ''
         run: docker compose down

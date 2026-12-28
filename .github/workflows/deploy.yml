@@ -1,0 +1,58 @@
+name: Deploy to EC2
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: ledgerflow-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      INSTANCE: ${{ vars.EC2_INSTANCE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Publish and deploy by immutable digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ $INSTANCE =~ ^i-[a-f0-9]+$ && $AWS_REGION =~ ^[a-z0-9-]+$ ]]
+          account=$(aws sts get-caller-identity --query Account --output text)
+          registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          tag="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker build -t "$registry/ledgerflow:$tag" .
+          docker push "$registry/ledgerflow:$tag"
+          digest=$(aws ecr describe-images --repository-name ledgerflow --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
+          [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+          script=$(base64 -w0 scripts/rollout.sh)
+          params=$(jq -cn --arg cmd "echo $script | base64 -d | bash -s -- $registry/ledgerflow@$digest $AWS_REGION" '{commands:[$cmd]}')
+          id=$(aws ssm send-command --instance-ids "$INSTANCE" --document-name AWS-RunShellScript --parameters "$params" --query Command.CommandId --output text)
+          for i in {1..100}; do
+            sleep 6
+            status=$(aws ssm list-command-invocations --command-id "$id" --query 'CommandInvocations[0].Status' --output text)
+            case "$status" in
+              Success) exit 0 ;;
+              Pending|InProgress|Delayed|None) continue ;;
+              *) echo "SSM command $id ended with $status"; exit 1 ;;
+            esac
+          done
+          echo "Timed out waiting for SSM command $id"
+          exit 1
