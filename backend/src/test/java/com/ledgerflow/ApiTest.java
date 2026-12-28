@@ -36,6 +36,23 @@ class ApiTest extends Integration {
                 .header("X-Signature", signature).POST(HttpRequest.BodyPublishers.ofString(body + suffix))).statusCode();
     }
 
+    @Test void exportAndReconcileRoundTrip() throws Exception {
+        long a = wallet(), b = wallet();
+        ledger.fund(key(), a, BigDecimal.TEN);
+        String id = ledger.reserve(key(), a, b, BigDecimal.TEN);
+        ledger.finish(id, com.ledgerflow.ledger.Ledger.Outcome.SETTLED);
+        String date = db.queryForObject("SELECT DATE(posted_at) FROM journal WHERE operation_id=?",String.class,id);
+        String auth = "Bearer " + token;
+        var csv = send(request("reconciliation/export?day="+date).header("Authorization",auth));
+        assertThat(csv.body()).contains(id+",10.00");
+        var report = send(request("reconciliation?day="+date).header("Authorization",auth)
+                .setHeader("Content-Type","text/csv").POST(HttpRequest.BodyPublishers.ofString(csv.body())));
+        assertThat(report.statusCode()).isEqualTo(200);
+        assertThat(report.body()).contains("\"issues\":[]");
+        var reportId = db.queryForObject("SELECT id FROM settlement_reports ORDER BY created_at DESC LIMIT 1", String.class);
+        assertThat(send(request("reconciliation/"+reportId).header("Authorization",auth)).body()).contains(reportId);
+    }
+
     @Test void authenticationAndReplays() throws Exception {
         assertThat(send(request("overview")).statusCode()).isEqualTo(401);
         assertThat(send(request("overview").header("Authorization","Bearer "+token)).statusCode()).isEqualTo(200);

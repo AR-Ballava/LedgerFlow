@@ -46,3 +46,11 @@ Funding and payment creation require an `Idempotency-Key` header (8–96 ASCII l
 ### Recovery
 
 Every funding, reservation or finalization appends an event in the same transaction. Worker instances claim due events via `FOR UPDATE SKIP LOCKED`. A random lease token fences stale owners after 30 seconds. Publication writes a local activity projection and acknowledges the event atomically. Failed attempts back off exponentially. After eight processing failures the operator can investigate and replay. A process crash leaves the lease to expire. This sink is local to MySQL.
+
+## Daily settlement
+
+Select the **UTC posting day**. `GET /api/reconciliation/export?day=YYYY-MM-DD` downloads settled transfers for that day, excluding top-ups, pending holds and failures. Use this export as a sandbox fixture. For an independent check obtain a separate provider file.
+
+Send UTF-8 CSV as the raw body of `POST /api/reconciliation?day=YYYY-MM-DD` with `Content-Type: text/csv`. The header must be `payment_id,amount`. Supply UUIDs and positive INR amounts with up to two decimals, optionally quoting individual fields. The limits are 1 MiB and 10,000 rows. A header-only file is an empty settlement. Malformed input aborts the import.
+
+Reports distinguish duplicates, missing ledger postings, missing file rows and amount mismatches. Duplicate IDs never count as matched. Reports are snapshots and do not modify balances. Review the latest 30 via `GET /api/reconciliation` and retrieve an individual report via `GET /api/reconciliation/{id}`.
