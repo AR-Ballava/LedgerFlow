@@ -22,7 +22,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: docker compose -f compose.test.yaml up -d --wait
       - run: mvn -B -ntp -f backend/pom.xml verify
-      - run: npm ci && npm run build
+      - run: npm ci && node --test && npm run build
         working-directory: frontend
       - if: always()
         run: docker compose -f compose.test.yaml down

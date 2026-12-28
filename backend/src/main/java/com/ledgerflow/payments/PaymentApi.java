@@ -53,8 +53,15 @@ public class PaymentApi {
 
     @GetMapping("/overview")
     @Transactional(readOnly = true)
-    public Map<String, ?> overview() {
+    public Map<String, ?> overview(@RequestParam(defaultValue="0") int page,
+                                   @RequestParam(defaultValue="false") boolean pending) {
+        if (page < 0 || page > 100000) throw new Problem(400, "Invalid page.");
         return Map.of(
+            "daily", db.queryForList("""
+                SELECT CAST(DATE(posted_at) AS CHAR) AS day, CAST(SUM(amount) AS CHAR) AS volume
+                FROM journal WHERE debit<>1 AND posted_at>=UTC_DATE()-INTERVAL 6 DAY
+                GROUP BY CAST(DATE(posted_at) AS CHAR) ORDER BY day
+                """),
             "accounts", db.queryForList("""
                 SELECT id,name,CAST(balance AS CHAR) AS balance,CAST(reserved AS CHAR) AS reserved,
                        CAST(balance-reserved AS CHAR) AS available
@@ -63,12 +70,13 @@ public class PaymentApi {
             "payments", db.queryForList("""
                 SELECT id,payer,payee,CAST(amount AS CHAR) AS amount,state,
                        UNIX_TIMESTAMP(created_at) AS created
-                FROM payments ORDER BY created_at DESC,id DESC LIMIT 100
-                """),
+                FROM payments WHERE (?=0 OR state='PENDING')
+                ORDER BY created_at DESC,id DESC LIMIT 100 OFFSET ?
+                """, pending ? 1 : 0, page * 100),
             "journal", db.queryForList("""
                 SELECT seq,operation_id AS id,debit,credit,CAST(amount AS CHAR) AS amount,
-                       UNIX_TIMESTAMP(posted_at) AS posted FROM journal ORDER BY seq DESC LIMIT 100
-                """),
+                       UNIX_TIMESTAMP(posted_at) AS posted FROM journal ORDER BY seq DESC LIMIT 100 OFFSET ?
+                """, page * 100),
             "totals", db.queryForMap("""
                 SELECT COUNT(*) AS payments, COUNT(CASE WHEN state='PENDING' THEN 1 END) AS pending,
                        CAST(COALESCE(SUM(CASE WHEN state='SETTLED' THEN amount END),0.00) AS CHAR) AS volume
