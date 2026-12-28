@@ -69,6 +69,7 @@ public class Ledger {
             db.update("INSERT INTO payments(id,payer,payee,amount,state) VALUES (?,?,?,?,'PENDING')",
                     id, from, to, amount);
         }
+        emit(id, from == CASH ? "FUNDED" : "PENDING");
         return id;
     }
 
@@ -86,6 +87,11 @@ public class Ledger {
         db.update("UPDATE accounts SET reserved=reserved-? WHERE id=?", p.amount, p.payer);
         if (outcome == Outcome.SETTLED) post(id, p.payer, p.payee, p.amount);
         db.update("UPDATE payments SET state=? WHERE id=?", outcome.name(), id);
+        emit(id, outcome.name());
+    }
+
+    private void emit(String id, String type) {
+        db.update("INSERT INTO outbox(operation_id,event_type) VALUES (?,?)", id, type);
     }
 
     private record Payment(long payer, long payee, BigDecimal amount, String state) {}
