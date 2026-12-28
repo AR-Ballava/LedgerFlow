@@ -2,6 +2,26 @@
 
 An INR payment sandbox using Java 21, Spring Boot, MySQL 8.4 and React. All funds are fictional.
 
+## Run locally
+
+Start Docker Desktop or Docker Engine with Compose v2. With Node 22.12+ run these commands from the repository root.
+
+```sh
+node scripts/init.mjs
+docker compose up -d --build --wait
+```
+
+Open [LedgerFlow](http://127.0.0.1:8180). The initial view uses isolated sample data that resets on reload. For persistent accounts choose **Connect** and enter the `OPERATOR_TOKEN` from the local ignored `.env` file. Generate the file once. The initializer refuses to overwrite it. Restart with `docker compose up -d --wait` and stop with `docker compose down`. MySQL keeps the named volume. Protect the file and volume together.
+
+1. Create two wallets under **Wallets**. Add sandbox funds to the first.
+2. Create a payment and review the reservation. In **Payments**, open the pending row and choose the outcome.
+3. Inspect both legs in **Journal**. Refresh **Events** to see asynchronous publication.
+4. In **Reconciliation**, export the posting day's CSV, change an amount, and compare the file.
+
+Run `node --env-file=.env scripts/smoke.mjs` for an end-to-end check. It adds two wallets, one top-up, one payment and one report to the local database. Use a development database only.
+
+For frontend development run `npm ci` and `npm run dev` in `frontend`. Vite proxies the API to port 8180. Static hosting of `frontend/dist` provides the temporary demo only. For a persistent deployment see [the operations guide](docs/operations.md).
+
 ## Verify the ledger
 
 With Docker Compose, Maven 3.9, JDK 21 and Node 22.12+ installed, run
@@ -12,6 +32,7 @@ mvn -B -ntp -f backend/pom.xml verify
 docker compose -f compose.test.yaml down
 cd frontend
 npm ci
+node --test
 npm run build
 ```
 
@@ -29,7 +50,7 @@ Use `Authorization: Bearer <OPERATOR_TOKEN>` over TLS. This is one trusted sandb
 
 | Method and path | Body or result |
 |---|---|
-| GET /api/overview | Wallet balances, all-time totals, latest 100 payments and postings |
+| GET /api/overview | Wallets, totals, seven UTC days, payments and postings (100 per page, zero-based `page`, optional `pending=true` for payments) |
 | POST /api/accounts | `{"name":"Merchant"}` |
 | POST /api/funding | `{"account":2,"amount":"2500.00"}` |
 | POST /api/payments | `{"payer":2,"payee":3,"amount":"425.50"}` |

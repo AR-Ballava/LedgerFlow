@@ -37,8 +37,12 @@ public class ApiGuard implements HandlerInterceptor, WebMvcConfigurer {
 
     @Override public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+        response.setHeader("Referrer-Policy", "no-referrer");
         response.setHeader("Cache-Control", "no-store");
         String path = request.getRequestURI();
+        if ("GET".equals(request.getMethod()) && (path.equals("/") ||
+                handler instanceof org.springframework.web.servlet.resource.ResourceHttpRequestHandler)) return true;
         if (path.matches("/actuator/health(/(liveness|readiness))?") || path.equals("/error")) return true;
         boolean callback = path.equals("/api/webhooks");
         String auth = request.getHeader("Authorization");

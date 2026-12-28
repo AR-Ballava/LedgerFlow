@@ -1,0 +1,52 @@
+name: ledgerflow
+services:
+  mysql:
+    image: mysql:8.4.8
+    command: --skip-log-bin
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: ledgerflow
+      MYSQL_USER: ledgerflow
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes: [ledger:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -uledgerflow ledgerflow -e 'SELECT 1'"]
+      interval: 4s
+      timeout: 4s
+      retries: 40
+    restart: unless-stopped
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+  app:
+    image: ledgerflow:local
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/ledgerflow?connectionTimeZone=UTC&sslMode=REQUIRED
+      DB_USER: ledgerflow
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      REDIS_URL: redis://redis:6379
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN:?Set OPERATOR_TOKEN}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?Set WEBHOOK_SECRET}
+    ports: ["127.0.0.1:${APP_PORT:-8180}:8080"]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","curl","-fsS","http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+volumes:
+  ledger:

@@ -26,3 +26,8 @@ jobs:
         working-directory: frontend
       - if: always()
         run: docker compose -f compose.test.yaml down
+      - run: node scripts/init.mjs
+      - run: docker compose up -d --build --wait
+      - run: node --env-file=.env scripts/smoke.mjs
+      - if: always() && hashFiles('.env') != ''
+        run: docker compose down
