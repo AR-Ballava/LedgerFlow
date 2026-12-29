@@ -6,6 +6,22 @@ Start [the local stack](running.md). The default origin is `http://127.0.0.1:818
 
 ## Run a complete exchange
 
+With the local stack running, execute the [API examples](../scripts/examples.mjs) from the repository root. This script uses the operator token and signing secret from your local environment and makes requests only to loopback. Use a development database. Each run adds two wallets, one top-up, a settled payment, a failed payment and a report.
+
+```sh
+node --env-file=.env scripts/examples.mjs
+```
+
+| Phase | HTTP behavior the script checks |
+| --- | --- |
+| Connect | All three health routes return `UP`. Create wallets, read their IDs from the overview and fund the buyer. |
+| Reserve | A repeated key returns the original ID. A changed amount and a separate overspend each return 409. |
+| Finalize | Sign and repeat a settlement. Fail a second reservation through the simulator and verify the released balance. |
+| Reconcile | Export CSV, change one amount by ₹0.01, submit the file and fetch the report through both history and ID. |
+| Recover | Find the published event and request its replay. Expect 409 because only dead events can be replayed. The [outbox integration test](../backend/src/test/java/com/ledgerflow/OutboxTest.java) covers successful replay. |
+
+For a shorter check with an unmodified settlement file, run the smoke client.
+
 ```sh
 node --env-file=.env scripts/smoke.mjs
 ```

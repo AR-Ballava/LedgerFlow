@@ -26,9 +26,18 @@ jobs:
         working-directory: frontend
       - if: always()
         run: docker compose -f compose.test.yaml down
-      - run: node scripts/init.mjs
-      - run: docker compose up -d --build --wait
+      - run: node scripts/start.mjs
       - run: node --env-file=.env scripts/smoke.mjs
+      - name: Exercise API examples and error responses
+        run: node --env-file=.env scripts/examples.mjs
+      - name: Benchmark reservations and signed settlements
+        run: node --env-file=.env scripts/benchmark.mjs benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: payment-benchmark
+          path: benchmark.json
+          retention-days: 30
+          if-no-files-found: error
       - name: Exercise EC2 rollout and rollback with stubbed cloud commands
         run: |
           docker run --rm --network none --read-only --user 0 --tmpfs /run --tmpfs /etc/ledgerflow \

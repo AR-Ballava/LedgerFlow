@@ -20,12 +20,11 @@ docker compose version
 node --version
 git clone https://github.com/AR-Ballava/LedgerFlow.git
 cd LedgerFlow
-node scripts/init.mjs
-docker compose up -d --build --wait
+node scripts/start.mjs
 docker compose ps
 ```
 
-From an existing checkout, start in the repository root. Skip cloning and skip initialization if `.env` already exists. The first build downloads images, Java dependencies and npm packages. Docker runs the frontend build with Node 22, packages its assets into the Spring Boot JAR with Maven and starts a Java 21 runtime as UID 10001. [Dockerfile](../Dockerfile) · [Compose](../compose.yaml)
+From an existing checkout, run **`node scripts/start.mjs`** in the repository root. The [launcher](../scripts/start.mjs) runs [credential generation](../scripts/init.mjs) only if `.env` is absent, then executes `docker compose up -d --build --wait`. It preserves an existing configuration. The first build downloads images, Java dependencies and npm packages. Docker runs the frontend build with Node 22, packages its assets into the Spring Boot JAR with Maven and starts a Java 21 runtime as UID 10001. [Dockerfile](../Dockerfile) · [Compose](../compose.yaml)
 
 Wait for `mysql`, `redis` and `app` to become healthy. The first two services run on the internal Docker network. Open [readiness](http://127.0.0.1:8180/actuator/health/readiness) to check the API and its dependencies. Expect `"status":"UP"`.
 
@@ -51,6 +50,7 @@ Run these from the repository root.
 | Read the latest API logs | `docker compose logs --tail=100 app` |
 | Rebuild after code changes | `docker compose up -d --build --wait` |
 | Check the packaged app with sample records | `node --env-file=.env scripts/smoke.mjs` |
+| Exercise every API route with fictional records | `node --env-file=.env scripts/examples.mjs` |
 | Stop containers and keep the database | `docker compose down` |
 
 The smoke script creates two wallets, one funding entry, one settled transfer and a report on every run. It reads the whole day's transfer export. Use an isolated development stack when other people may be posting payments. Removing the MySQL volume destroys the local ledger.
