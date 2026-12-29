@@ -30,6 +30,8 @@ jobs:
       - run: node --env-file=.env scripts/smoke.mjs
       - name: Exercise API examples and error responses
         run: node --env-file=.env scripts/examples.mjs
+      - name: Check health and outbox status
+        run: node --env-file=.env scripts/status.mjs
       - name: Benchmark reservations and signed settlements
         run: node --env-file=.env scripts/benchmark.mjs benchmark.json
       - uses: actions/upload-artifact@v4

@@ -4,6 +4,40 @@
 
 The full stack is a single-operator sandbox. Use fictional data. The operator can mint sandbox funds and finalize pending payments. Authentication is a shared bearer token. There is no per-user identity, KYC, external funds movement or banking compliance boundary. The in-memory demo does not talk to the ledger. The Docker image serves the React assets and API from one origin. Redis limits traffic, while MySQL holds the source of truth. The deployment has a brief interruption on each release.
 
+## Monitoring and incident response
+
+From the repository root, start with these read-only checks. They do not create wallets or payments.
+
+```sh
+docker compose ps
+node --env-file=.env scripts/status.mjs
+docker compose logs --tail=100 app
+docker stats --no-stream
+```
+
+The [status script](../scripts/status.mjs) calls both health probes and the authenticated events API. A healthy idle stack reports `UP` twice and zero unfinished events. A request failure, a non-UP probe or any observed dead event produces a nonzero exit code. The events API caps its backlog at 100 rows. For an uncapped count and the oldest creation time per status, [run the SQL audit](verification.md#audit-stored-balances).
+
+| Signal | First investigation | Recovery check |
+| --- | --- | --- |
+| Liveness fails | Check whether the Java container is running, startup errors, memory pressure and the host port. | Liveness returns 200 and `UP`. |
+| Liveness passes, readiness fails | Check MySQL and Redis health separately. Inspect connection failures, migration status and TLS configuration. | Readiness returns 200. Confirm authenticated reads work before allowing traffic. |
+| HTTP 429 increases | Compare traffic against the [request windows](api.md#request-rules). Look for a single reverse proxy sharing a bucket. | Respect the retry interval. Verify unique keys stay associated with the original requests. |
+| HTTP 409 increases | Separate expected insufficient funds from duplicate names, changed retry payloads or conflicting outcomes. | Trace one receipt and its payment before initiating a new operation. |
+| Activity lags | Compare the oldest incomplete event across two snapshots. Check scheduler logs and whether leases are being reclaimed. | The oldest event advances and the queue shrinks. Investigate repeated failures before replaying. |
+| A payment stays pending | Compare the original receipt with the callback sender's record. Check clock skew, content bytes and signature errors. | A verified terminal outcome releases the hold. Expiring an outbox lease cannot finalize a payment. |
+| A balance or reservation audit returns a row | Pause new writes, retain a consistent snapshot and compare the affected operation IDs with independent evidence. | Re-run both audits and reconcile the posting day after an approved correction. |
+
+For a deployed environment, collect request counts, status codes and latency at the reverse proxy, host resource use, database lock waits, Redis availability and oldest unfinished event age. Establish alert thresholds from the environment's own baseline. Page an operator on a financial discrepancy and investigate any dead event. Avoid logging bearer tokens, signing secrets or raw settlement files.
+
+**What ships today.** Actuator health endpoints, Docker health checks, service logs, the status command and the SQL audit are available. A hosted metrics dashboard, on-call notifications and recurring backup restore drills still require operational setup.
+
+### Investigate a dead event
+
+1. Record its numeric event ID, operation UUID, type and attempts from **Events**. Use the numeric ID when searching worker error logs.
+2. Resolve the underlying failure and check the payment and journal first. A missing activity row does not imply a failed payment.
+3. Select **Replay** on the dead event once. Observe the backlog and published feed. A 409 means the event is no longer eligible. Do not create a replacement payment to repair activity.
+4. If it returns to the dead state, retain the error context and investigate further before retrying.
+
 ## AWS deployment contract
 
 ```mermaid

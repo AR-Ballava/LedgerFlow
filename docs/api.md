@@ -2,6 +2,10 @@
 
 # API reference
 
+[OpenAPI 3.0.3](openapi.yaml) · [Executable examples](../scripts/examples.mjs) · [Local HTTP client](../scripts/client.mjs)
+
+Import the YAML file into an OpenAPI-compatible client to explore the 15 operations, authentication schemes and schemas. The server defaults to loopback. Enter the operator token in the client's private bearer-auth settings. For callbacks, use the signing code below or the executable client because every request needs a fresh signature over the exact body.
+
 Start [the local stack](running.md). The default origin is `http://127.0.0.1:8180`. All paths below are relative to that origin. Use TLS outside loopback. The hosted demo is browser-only.
 
 ## Run a complete exchange

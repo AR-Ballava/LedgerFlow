@@ -1,0 +1,950 @@
+openapi: 3.0.3
+info:
+  title: LedgerFlow sandbox
+  version: 1.0.0
+  description: Fictional INR only. Use the operator bearer token locally. POST requests require Content-Length.
+    The size limit is 8 KiB for JSON or 1 MiB for settlement CSV. A callback uses both signature headers instead
+    of the operator token.
+servers:
+- url: http://127.0.0.1:8180
+  description: Local Docker default
+security:
+- Operator: []
+paths:
+  /api/overview:
+    get:
+      tags:
+      - Ledger
+      operationId: getOverview
+      summary: List wallets, up to 100 payments and postings each, daily volume and all-time totals
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          default: 0
+      - name: pending
+        in: query
+        description: Filter payments only.
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/accounts:
+    post:
+      tags:
+      - Ledger
+      operationId: openWallet
+      summary: Create a wallet and find its ID in the overview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountInput'
+      responses:
+        '200':
+          description: Success, empty response body.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '411':
+          $ref: '#/components/responses/Error411'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/funding:
+    post:
+      tags:
+      - Ledger
+      operationId: fundWallet
+      summary: Fund a wallet from sandbox cash
+      parameters:
+      - $ref: '#/components/parameters/RequestKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Funding'
+            example:
+              account: 2
+              amount: '50.00'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '411':
+          $ref: '#/components/responses/Error411'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/payments:
+    post:
+      tags:
+      - Payments
+      operationId: reservePayment
+      summary: Reserve funds between different wallets
+      parameters:
+      - $ref: '#/components/parameters/RequestKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transfer'
+            example:
+              payer: 2
+              payee: 3
+              amount: '49.95'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '411':
+          $ref: '#/components/responses/Error411'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/payments/{id}/simulate:
+    post:
+      tags:
+      - Payments
+      operationId: simulateOutcome
+      summary: Set a terminal outcome as a sandbox operator
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          description: Success, empty response body.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '411':
+          $ref: '#/components/responses/Error411'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/webhooks:
+    post:
+      tags:
+      - Payments
+      operationId: receiveCallback
+      summary: Verify and apply a signed terminal outcome
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Callback'
+      responses:
+        '200':
+          description: Success, empty response body.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '411':
+          $ref: '#/components/responses/Error411'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      security:
+      - Timestamp: []
+        Signature: []
+  /api/events:
+    get:
+      tags:
+      - Events
+      operationId: listEvents
+      summary: Get up to 100 published and 100 unfinished events
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Events'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/events/{id}/replay:
+    post:
+      tags:
+      - Events
+      operationId: replayEvent
+      summary: Reschedule a dead outbox event by numeric ID
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Success, empty response body.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '411':
+          $ref: '#/components/responses/Error411'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/reconciliation/export:
+    get:
+      tags:
+      - Reconciliation
+      operationId: exportSettlements
+      summary: Export up to 10,000 settled payments
+      parameters:
+      - name: day
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Posting date in UTC.
+      responses:
+        '200':
+          description: Success
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: 'payment_id,amount
+
+                bb386c85-0b8a-4e1f-b477-71153cfd44ad,49.95
+
+                '
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/reconciliation:
+    post:
+      tags:
+      - Reconciliation
+      operationId: compareSettlements
+      summary: Compare up to 10,000 CSV rows and persist the report
+      parameters:
+      - name: day
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Posting date in UTC.
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+            example: 'payment_id,amount
+
+              bb386c85-0b8a-4e1f-b477-71153cfd44ad,49.95
+
+              '
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '411':
+          $ref: '#/components/responses/Error411'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+    get:
+      tags:
+      - Reconciliation
+      operationId: listReports
+      summary: List the latest 30 report summaries
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportSummary'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/reconciliation/{id}:
+    get:
+      tags:
+      - Reconciliation
+      operationId: getReport
+      summary: Read a stored report
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /actuator/health:
+    get:
+      tags:
+      - Health
+      operationId: getHealth
+      summary: Check health
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+      security: []
+  /actuator/health/liveness:
+    get:
+      tags:
+      - Health
+      operationId: getLiveness
+      summary: Check liveness
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+      security: []
+  /actuator/health/readiness:
+    get:
+      tags:
+      - Health
+      operationId: getReadiness
+      summary: Check readiness
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+      security: []
+components:
+  securitySchemes:
+    Operator:
+      type: http
+      scheme: bearer
+    Timestamp:
+      type: apiKey
+      in: header
+      name: X-Timestamp
+      description: Unix seconds within five minutes of server time.
+    Signature:
+      type: apiKey
+      in: header
+      name: X-Signature
+      description: Hex HMAC-SHA256 of timestamp, a period and the raw JSON bytes. See scripts/client.mjs.
+  parameters:
+    RequestKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      description: Reuse the same key for retries of one funding or payment request.
+      schema:
+        type: string
+        pattern: ^[a-zA-Z0-9._:-]{8,96}$
+  responses:
+    Error400:
+      description: Malformed input, missing header or invalid amount.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error401:
+      description: Missing or invalid authorization or signature.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error404:
+      description: Unknown resource.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: Conflicting key or outcome, insufficient funds, duplicate wallet or event unavailable for replay.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error411:
+      description: POST requires Content-Length.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error413:
+      description: Payload or day exceeds the configured limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error415:
+      description: Unsupported content type.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error429:
+      description: Rate limit reached. Wait 60 seconds.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error503:
+      description: Rate limiter or database unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    AmountText:
+      type: string
+      pattern: ^[0-9]+\.[0-9]{2}$
+      example: '49.95'
+      description: Decimal INR string, with paise.
+    InputAmount:
+      type: string
+      pattern: ^(?!0+(\.0{1,2})?$)[0-9]{1,16}(\.[0-9]{1,2})?$
+      example: '49.95'
+      description: Positive INR amount with at most two fractional digits.
+    Outcome:
+      type: string
+      enum:
+      - SETTLED
+      - FAILED
+    AccountInput:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          example: Merchant
+          description: Unique wallet name. Blank names and control characters are rejected.
+      additionalProperties: false
+    Funding:
+      type: object
+      required:
+      - account
+      - amount
+      properties:
+        account:
+          type: integer
+          format: int64
+          minimum: 2
+        amount:
+          $ref: '#/components/schemas/InputAmount'
+      additionalProperties: false
+    Transfer:
+      type: object
+      required:
+      - payer
+      - payee
+      - amount
+      properties:
+        payer:
+          type: integer
+          format: int64
+          minimum: 2
+        payee:
+          type: integer
+          format: int64
+          minimum: 2
+        amount:
+          $ref: '#/components/schemas/InputAmount'
+      additionalProperties: false
+    Receipt:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: string
+          format: uuid
+    Decision:
+      type: object
+      required:
+      - outcome
+      properties:
+        outcome:
+          $ref: '#/components/schemas/Outcome'
+      additionalProperties: false
+    Callback:
+      type: object
+      required:
+      - id
+      - outcome
+      properties:
+        id:
+          type: string
+          format: uuid
+        outcome:
+          $ref: '#/components/schemas/Outcome'
+      additionalProperties: false
+    Wallet:
+      type: object
+      required:
+      - id
+      - name
+      - balance
+      - reserved
+      - available
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 2
+        name:
+          type: string
+        balance:
+          $ref: '#/components/schemas/AmountText'
+        reserved:
+          $ref: '#/components/schemas/AmountText'
+        available:
+          $ref: '#/components/schemas/AmountText'
+    Payment:
+      type: object
+      required:
+      - id
+      - payer
+      - payee
+      - amount
+      - state
+      - created
+      properties:
+        id:
+          type: string
+          format: uuid
+        payer:
+          type: integer
+          format: int64
+          minimum: 2
+        payee:
+          type: integer
+          format: int64
+          minimum: 2
+        amount:
+          $ref: '#/components/schemas/AmountText'
+        state:
+          type: string
+          enum:
+          - PENDING
+          - SETTLED
+          - FAILED
+        created:
+          type: number
+          description: Unix seconds including fractional seconds.
+    Posting:
+      type: object
+      required:
+      - seq
+      - id
+      - debit
+      - credit
+      - amount
+      - posted
+      properties:
+        seq:
+          type: integer
+          format: int64
+        id:
+          type: string
+          format: uuid
+        debit:
+          type: integer
+          format: int64
+        credit:
+          type: integer
+          format: int64
+        amount:
+          $ref: '#/components/schemas/AmountText'
+        posted:
+          type: number
+          description: Unix seconds including fractional seconds.
+    Overview:
+      type: object
+      required:
+      - accounts
+      - payments
+      - journal
+      - daily
+      - totals
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Wallet'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+        journal:
+          type: array
+          items:
+            $ref: '#/components/schemas/Posting'
+        daily:
+          type: array
+          items:
+            type: object
+            required:
+            - day
+            - volume
+            properties:
+              day:
+                type: string
+                format: date
+              volume:
+                $ref: '#/components/schemas/AmountText'
+        totals:
+          type: object
+          required:
+          - payments
+          - pending
+          - volume
+          properties:
+            payments:
+              type: integer
+              format: int64
+            pending:
+              type: integer
+              format: int64
+            volume:
+              $ref: '#/components/schemas/AmountText'
+    Activity:
+      type: object
+      required:
+      - id
+      - reference
+      - type
+      - occurred
+      properties:
+        id:
+          type: integer
+          format: int64
+        reference:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - FUNDED
+          - PENDING
+          - SETTLED
+          - FAILED
+        occurred:
+          type: number
+          description: Unix seconds including fractional seconds.
+    QueuedEvent:
+      type: object
+      required:
+      - id
+      - reference
+      - type
+      - status
+      - attempts
+      properties:
+        id:
+          type: integer
+          format: int64
+        reference:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - FUNDED
+          - PENDING
+          - SETTLED
+          - FAILED
+        status:
+          type: string
+          enum:
+          - READY
+          - LEASED
+          - DEAD
+        attempts:
+          type: integer
+          format: int64
+    Events:
+      type: object
+      required:
+      - recent
+      - backlog
+      properties:
+        recent:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+        backlog:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueuedEvent'
+    ReportSummary:
+      type: object
+      required:
+      - id
+      - day
+      - imported
+      - matched
+      - issues
+      - created
+      properties:
+        id:
+          type: string
+          format: uuid
+        day:
+          type: string
+          format: date
+        imported:
+          type: integer
+          format: int64
+        matched:
+          type: integer
+          format: int64
+        issues:
+          type: integer
+          format: int64
+        created:
+          type: number
+          description: Unix seconds including fractional seconds.
+    Issue:
+      type: object
+      required:
+      - type
+      - id
+      - line
+      - expected
+      - actual
+      properties:
+        type:
+          type: string
+          enum:
+          - DUPLICATE
+          - MISSING_IN_FILE
+          - MISSING_IN_LEDGER
+          - MISMATCH
+        id:
+          type: string
+          format: uuid
+        line:
+          type: integer
+          format: int64
+          nullable: true
+        expected:
+          type: string
+          nullable: true
+        actual:
+          type: string
+          nullable: true
+    Report:
+      type: object
+      required:
+      - id
+      - day
+      - rows
+      - matched
+      - issues
+      properties:
+        id:
+          type: string
+          format: uuid
+        day:
+          type: string
+          format: date
+        rows:
+          type: integer
+          format: int64
+        matched:
+          type: integer
+          format: int64
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+    Health:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        status:
+          type: integer
+        error:
+          type: string
+        path:
+          type: string
+      description: Domain errors contain a message. Framework error bodies can differ.

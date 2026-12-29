@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="328" viewBox="0 0 1280 328" role="img" aria-labelledby="title desc">
+  <title id="title">LedgerFlow · Payment ledger and reconciliation</title>
+  <desc id="desc">A buyer debit of 49.95 Indian rupees balances a merchant credit for the same amount.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".4">
+      <stop stop-color="#062c28"/><stop offset="1" stop-color="#085746"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#b9fbd7" opacity=".17"/>
+    </pattern>
+    <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/></linearGradient>
+    <mask id="field"><rect x="250" width="1030" height="328" fill="url(#fade)"/></mask>
+  </defs>
+  <rect width="1280" height="328" rx="24" fill="url(#bg)"/>
+  <rect width="1280" height="328" rx="24" fill="url(#dots)" mask="url(#field)"/>
+  <g stroke="#69bda1" stroke-width="1.5" fill="none" opacity=".32">
+    <path d="M583 0v48q0 28 28 28h70q28 0 28 28v24q0 24 24 24h147M636 328v-71q0-28 28-28h34q26 0 26-26v-9q0-21 21-21h102"/>
+    <path d="M655 0v20q0 26 26 26h57q28 0 28 28v34q0 23 24 23h82M710 328v-32q0-26 26-26h22q22 0 22-22v-15q0-18 18-18h60"/>
+  </g>
+  <g fill="#c6f68d"><circle cx="648" cy="76" r="4"/><circle cx="724" cy="198" r="4"/><circle cx="767" cy="100" r="4"/></g>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g transform="translate(61 53)">
+      <path d="M0 14 26 1 52 14 26 27Z M0 26 26 39 52 26 M0 38 26 51 52 38" fill="none" stroke="#c7fa94" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="138" y="86" fill="#a8e7d0" font-size="18" font-weight="bold" letter-spacing="4">PAYMENT ENGINEERING</text>
+    <text x="55" y="202" fill="#f6fff9" font-size="94" font-weight="bold" letter-spacing="-5">LedgerFlow</text>
+    <text x="62" y="256" fill="#d1eee3" font-size="29">Double-entry ledger and reconciliation</text>
+    <rect x="817" y="51" width="390" height="242" rx="21" fill="#002d24" opacity=".35"/>
+    <rect x="807" y="39" width="390" height="242" rx="21" fill="#f6fcf8"/>
+    <g transform="translate(834 82)">
+      <text fill="#537268" font-size="16" font-weight="bold" letter-spacing="2">JOURNAL</text>
+      <rect x="218" y="-24" width="120" height="33" rx="16" fill="#d9f5e5"/>
+      <path d="m231-8 5 5 9-10" fill="none" stroke="#08705b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="253" y="-2" font-size="16" font-weight="bold" fill="#076552">Settled</text>
+      <path d="M0 27h336M0 98h336" stroke="#d0e3d8"/>
+      <g font-size="22" fill="#133e32" font-weight="bold">
+        <text y="73">Buyer</text><text y="145">Merchant</text>
+        <text text-anchor="end" x="336" y="73">INR 49.95</text>
+        <text text-anchor="end" x="336" y="145">INR 49.95</text>
+      </g>
+      <g font-size="17" fill="#536f64"><text y="72" x="124">Debit</text><text y="144" x="124">Credit</text></g>
+    </g>
+  </g>
+</svg>

@@ -77,6 +77,8 @@ An idle, healthy stack can produce no output. Check the command's exit status. A
 
 ## Continuous integration
 
+The [API examples](../scripts/examples.mjs) exercise all 15 operations against the packaged application. The [status check](../scripts/status.mjs) inspects readiness and unfinished events. The [performance test](benchmark.md) measures a successful reservation and signed settlement as one payment. Each run archives raw samples and publishes the latency distribution in the Actions summary.
+
 [Verify](../.github/workflows/ci.yml) runs on a push, a pull request or a call from the release workflow. It starts the disposable services, runs Maven verification and the frontend tests, builds a fresh Docker stack, runs the smoke script and exercises the [rollout simulation](../scripts/test-rollout.sh). That simulation runs without network access and substitutes local commands for AWS, Docker and the readiness probe.
 
 [Latest CI runs](https://github.com/AR-Ballava/LedgerFlow/actions/workflows/ci.yml) · [Operations](operations.md)
