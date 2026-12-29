@@ -14,7 +14,7 @@ An INR payment sandbox by [Ballava Tandi](https://github.com/AR-Ballava). Reserv
 
 [**Try the demo**](https://ledgerflow-eight-beta.vercel.app/) · [Run locally](#run-locally) · [Architecture](docs/architecture.md) · [API](docs/api.md) · [Benchmark](docs/benchmark.md) · [Tests](docs/verification.md)
 
-## Two requests, one wallet
+## Twenty requests, one wallet
 
 A wallet has ₹10. Twenty requests each try to reserve ₹1 at the same time. **Which ten get the money?**
 
