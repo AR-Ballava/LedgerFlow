@@ -5,6 +5,7 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/index.html frontend/vite.config.js ./
 COPY frontend/public public
 COPY frontend/src src
+COPY frontend/api api
 COPY frontend/test test
 RUN node --test && npm run build
 

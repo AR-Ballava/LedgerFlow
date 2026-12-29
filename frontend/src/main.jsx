@@ -18,6 +18,7 @@ function Dialog({title,close,children,busy}) {
 }
 
 function App(){
+  const [ready,setReady]=useState(null)
   const [tab,setTab]=useState('Overview'), [page,setPage]=useState(0), [pending,setPending]=useState(false)
   const [data,setData]=useState(null), [extra,setExtra]=useState(null), [token,setToken]=useState('')
   const [modal,setModal]=useState(null), [busy,setBusy]=useState(false), [error,setError]=useState('')
@@ -71,6 +72,16 @@ function App(){
   const alert=error&&<p className="error" role="alert">{error}</p>
   const props={data,name,open,go}
   const title=modal?.title, item=modal?.item, wallets=data?.accounts||[]
+  useEffect(()=>{
+    if(title!=='Connect API') return
+    const controller=new AbortController()
+    setReady(null)
+    fetch('/actuator/health/readiness',{cache:'no-store',signal:controller.signal})
+      .then(async response=>response.ok && (await response.json()).status==='UP')
+      .then(up=>{ if(!controller.signal.aborted) setReady(up) })
+      .catch(()=>{ if(!controller.signal.aborted) setReady(false) })
+    return ()=>controller.abort()
+  },[title])
   const select=(field,label,defaultValue)=><label>{label}<select name={field} required defaultValue={defaultValue}>
     {wallets.map(a=><option key={a.id} value={a.id}>{a.name} · {money(a.available)}</option>)}
   </select></label>
@@ -141,8 +152,8 @@ function App(){
       </>:title==='Add funds'&&!wallets.length?<button onClick={newWallet}>Create a wallet first <ArrowRight size={15}/></button>:
       <form className="stack" onSubmit={submit}>
         {title==='Connect API'?<>
-          <p>Connect to the LedgerFlow API on this host. Your token stays in memory until disconnect or reload. Demo changes stay separate.</p>
-          <label>Operator token<input type="password" name="token" autoComplete="off" required/></label>
+          <p role="status">{ready===null?'Checking the API…':ready?'API ready. Use your operator token for persistent wallets. Your session ends on disconnect or reload.':'The persistent API is unavailable. You can still explore the demo. Close and reopen this dialog to retry.'}</p>
+          {ready&&<label>Operator token<input type="password" name="token" autoComplete="off" required/></label>}
         </>:title==='New wallet'?<label>Wallet name<input name="name" maxLength={80} required/></label>:<>
           {title==='Add funds'?select('account','Wallet',item?.id):<>
             {select('payer','From wallet',wallets[0]?.id)}
@@ -151,7 +162,7 @@ function App(){
           <label>Amount (INR)<input required name="amount" inputMode="decimal" placeholder="0.00" maxLength={19}/></label>
           {title==='New payment'&&<small>Funds stay reserved until the payment settles or fails.</small>}
         </>}
-        <button disabled={busy} className="primary">{busy?'Saving…':confirm}</button>
+        <button disabled={busy||(title==='Connect API'&&!ready)} className="primary">{busy?'Saving…':confirm}</button>
       </form>}
     </Dialog>}
   </>

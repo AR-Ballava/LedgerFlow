@@ -10,6 +10,7 @@
 !frontend/vite.config.js
 !frontend/public/**
 !frontend/src/**
+!frontend/api/**
 !frontend/test/**
 **/node_modules
 **/target
